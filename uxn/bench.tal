@@ -7,6 +7,7 @@
 
 @on-console ( -> )
 	#12 DEI
+	DUP #67 EQU ?&game
 	DUP #31 LTH ?&ignore
 	DUP #35 GTH ?&ignore
 	#30 SUB #00 SWP .level STZ2
@@ -14,6 +15,20 @@
 	#80 #0f DEO
 	BRK
 	&ignore POP BRK
+	&game POP run-game #80 #0f DEO BRK
+
+( the engine plays itself: level 4, 10 half moves, no shuffle; prints move:nodes )
+@run-game
+	new-game #00 .shuf STZ #0004 .level STZ2
+	#00 .gm-i STZ
+	&l
+	think .gm-m STZ2
+	.gm-m LDZ print-cell #2d EMIT .gm-m INC LDZ print-cell
+	#3a EMIT .nodes LDZ2 print-dec #20 EMIT
+	.gm-m LDZ2 make-move
+	.gm-i LDZ INC DUP .gm-i STZ #0a LTH ?&l
+	#0a EMIT
+	JMP2r
 
 @run-bench
 	new-game

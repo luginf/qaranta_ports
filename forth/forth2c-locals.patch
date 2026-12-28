@@ -1,0 +1,37 @@
+--- examples/utils/forth2c/forth2c.fs	2026-12-27 18:56:46.269919614 +0100
++++ examples/utils/forth2c/forth2c.fs	2026-12-28 18:13:17.080309260 +0100
+@@ -49,6 +49,7 @@
+ ' execute constant x-execute
+ ' unloop constant x-unloop
+ ' j constant x-j
++' local@ constant x-local@   ' local! constant x-local!   ' local+! constant x-local+!
+ 
+ \ ---- the words written as a line of C: $0 $1... are the cells taken, the deepest first
+ 
+@@ -224,6 +225,12 @@
+   then
+   r> here-and ;
+ 
++: local-j ( off -- j ) negate cell/ dup 1+ rneed ;     \ the j-th cell under the top of the return stack
++: >lv ( j -- ) s" r" >c rr @ swap - 1- >n ;
++: local-get ( off -- ) local-j >r  0 1 moved  0 >top s"  = " >c r> >lv s" ;" >c >cr ;
++: local-put ( off -- ) local-j >r  1 need  r> >lv s"  = " >c 0 >top s" ;" >c >cr  1 0 moved ;
++: local-add ( off -- ) local-j >r  1 need  r> >lv s"  += " >c 0 >top s" ;" >c >cr  1 0 moved ;
++
+ : step ( -- succ... n )
+   at# @ thread@
+   dup x-leave = if drop  2 rneed -2 rmoved  target >goto >cr  target dd @ rr @ 1 exit then
+@@ -232,7 +239,12 @@
+   dup find-record if 1 do-call exit then
+   dup @                                              ( xt code )
+   dup c-lit = if 2drop
+-    at# @ 2 + thread@ x-execute = if arg 3 do-call else arg push-hex 2 here-and then exit then
++    at# @ 2 + thread@
++    dup x-execute = if drop arg 3 do-call exit then
++    dup x-local@ = if drop arg local-get 3 here-and exit then
++    dup x-local! = if drop arg local-put 3 here-and exit then
++    dup x-local+! = if drop arg local-add 3 here-and exit then
++    drop arg push-hex 2 here-and exit then
+   dup c-exit = if 2drop
+     rr @ if s" exit with cells left on the return stack" refuse then
+     exit-seen @ if exit-depth @ dd @ <> if s" the depth of the stack depends on the path" refuse then then

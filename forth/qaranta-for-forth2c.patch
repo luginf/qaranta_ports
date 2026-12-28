@@ -1,0 +1,39 @@
+--- examples/games/qaranta/qaranta.fs	2026-12-27 18:56:46.252919709 +0100
++++ examples/games/qaranta/qaranta.fs	2026-12-28 18:13:37.566214432 +0100
+@@ -88,13 +88,12 @@
+ create all-dirs -10 , 10 , 1 , -1 , -9 , -11 , 9 , 11 ,  \ orthogonal, then diagonal
+ create up-dirs -10 , 1 , -1 ,      \ the white Triangle: forward, right, left
+ create down-dirs 10 , 1 , -1 ,     \ the black one
+-: dirs ( p -- a n )
+-   dup piece-kind case
+-     0 of drop all-dirs 4 endof
+-     1 of piece-side if down-dirs else up-dirs then 3 endof
+-     2 of drop all-dirs 4 cells + 4 endof
+-     3 of drop all-dirs 8 endof
+-   endcase ;
++: dirs ( p -- a n )   \ no case: the depth must not depend on the path (forth2c)
++   dup piece-kind
++   dup 1 = if drop piece-side if down-dirs else up-dirs then 3 exit then
++   dup 0 = if 2drop all-dirs 4 exit then
++   2 = if drop all-dirs 4 cells + 4 exit then
++   drop all-dirs 8 ;
+ 
+ ( ---- Moves: piece * 16384 + from * 128 + to, on the grid ---- )
+ : m-piece ( m -- p )   14 rshift ;
+@@ -195,7 +194,7 @@
+    qtail 1- limit min ;
+ : moves-left ( s -- n )   \ the moves a side may still make
+    0 swap 4 * dup 4 + swap do
+-     i stamina-left ?dup if i swap reach + then
++     i stamina-left dup if i swap reach + else drop then
+    loop ;
+ : mobility ( s -- n )   \ the moves of a side now
+    side >r to side  mtop gen swap to mtop  r> to side ;
+@@ -298,7 +297,6 @@
+    strength!
+    0 nodes !  clear-cuts  legal to #legal  #legal 0= if 0 exit then
+    #legal 1 = if 0 legal-move exit then
+-   shuffle
+    search-depth 1 max 1+ 1 do   \ deeper and deeper: the best move of one depth first
+      i  noise 0<> i search-depth 1 max = and  root sort-root
+      0 score@ abs  win-score 100 - > if leave then

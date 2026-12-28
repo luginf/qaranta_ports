@@ -7,7 +7,7 @@ export LC_ALL=C
 src=${1:-$HOME/src/lugforth/examples/games/qaranta/qaranta.fs}
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 sed '/^   shuffle$/d' "$src" > "$d/qaranta.fs"
-for vm in lugforth gforth; do
+for vm in ${LUGFORTH:-lugforth} gforth gforth-fast; do
   command -v $vm >/dev/null || continue
   echo "== $vm"
   for l in 2 3 4 5; do

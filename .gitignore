@@ -5,3 +5,6 @@ qaranta-console
 qaranta-bench
 qaranta-sys-bench
 *.rom
+qaranta-game-bench
+qaranta-sys-game-bench
+*.sym

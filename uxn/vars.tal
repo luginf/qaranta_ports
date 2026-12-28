@@ -39,4 +39,4 @@
 	( user interface )
 	@sel $1 @lastm $2 @comp $1 @flip $1 @wait $1 @mdown $1 @cx $2 @cy $2
 	@u-dx $2 @u-dy $2 @u-dc $1 @u-ta $2 @u-tb $1 @u-ti $1 @u-sq $1 @u-g $1
-	@u-pw $1 @u-ps $1 @u-n $1 @u-i $1 @u-hm $2 @u-hi $2 @u-hg $1 @u-cg $1 @u-ri $1
+	@u-pw $1 @u-ps $1 @u-n $1 @u-i $1 @u-hm $2 @u-hi $2 @u-hg $1 @u-cg $1 @u-ri $1 @gm-i $1 @gm-m $2

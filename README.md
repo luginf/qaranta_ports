@@ -34,12 +34,12 @@ Seconds, same machine (Red 0.6.6 compiled with `-r`, Tcl 8.6.14, gforth 1.0.2).
 The figures move by about +-30% from one run to the next with the load of the
 machine:
 
-| level (nodes) | Red/System | LuaJIT | gforth | lugforth | Lua 5.1 | Uxn (uxncli) | Tcl | Red (compiled) | Red (interpreter) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 2 (66) | 0.001 | 0.001 | 0.035 | 0.147 | 0.004 | 0.010 | 0.013 | 0.036 | 0.16 |
-| 3 (490) | 0.003 | 0.003 | 0.044 | 0.158 | 0.021 | 0.053 | 0.084 | 0.17 | 0.81 |
-| 4 (10935) | 0.059 | 0.069 | 0.27 | 0.61 | 0.46 | 0.83 | 1.8 | 3.6 | 17.3 |
-| 5 (48870) | 0.25 | 0.27 | 1.0 | 2.3 | 2.6 | 3.8 | 7.6 | 17.5 | 77.8 |
+| level (nodes) | Red/System | LuaJIT | gforth-fast | gforth | lugforth | Lua 5.1 | Uxn (uxncli) | Tcl | Red (compiled) | Red (interpreter) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2 (66) | 0.001 | 0.001 | 0.093 | 0.035 | 0.259 | 0.004 | 0.010 | 0.013 | 0.036 | 0.16 |
+| 3 (490) | 0.003 | 0.003 | 0.080 | 0.044 | 0.224 | 0.021 | 0.053 | 0.084 | 0.17 | 0.81 |
+| 4 (10935) | 0.059 | 0.069 | 0.17 | 0.27 | 0.46 | 0.46 | 0.83 | 1.8 | 3.6 | 17.3 |
+| 5 (48870) | 0.25 | 0.27 | 0.33 | 1.0 | 1.3 | 2.6 | 3.8 | 7.6 | 17.5 | 77.8 |
 
 * The Forth figures include the start of the system (lugforth about 0.14 s,
   gforth about 0.03 s) since they are timed from outside, as `uxncli`'s.
@@ -66,4 +66,87 @@ machine:
   hence about 70 times faster than the same algorithm in plain compiled Red.
 * **Uxn**: bytecode of a 16-bit stack machine, run by `uxncli`.
 * **Tcl**: bytecode-compiled interpreter. **gforth / lugforth**: Forth systems
-  (gforth compiles to threaded code, lugforth is a Forth of the same family).
+  (gforth compiles to threaded code; lugforth is interpreted).
+* **Lua**: `lua` is the reference interpreter (PUC-Rio Lua 5.1.5, bytecode VM,
+  no JIT). `luajit` is a different implementation of Lua 5.1 with a tracing
+  JIT, used only when you run `luajit` explicitly. **LOVE2D** is linked with
+  LuaJIT (`libluajit-5.1`), so `love lua` runs the engine with the JIT on
+  (checked: `jit.status()` is true inside LOVE).
+* **gforth-fast** is the same gforth without the run-time checks (stack
+  depth, ...) and with *dynamic superinstructions*: it copies the machine code
+  of the primitives end to end, so a colon definition becomes a straight run of
+  native fragments, a simple form of JIT. It is 3 times faster than `gforth`
+  and close to Red/System and LuaJIT. A real Forth JIT or native compiler
+  (VFX, SwiftForth) goes further, by inlining and keeping the stack in
+  registers; none is installed here, so they are not measured.
+
+## Forth: threaded code against forth2c (JIT-like)
+
+`forth/f2c_bench.sh` (needs a recent lugforth: `LUGFORTH=.../out/posix/lugforth`)
+runs the original QARANTA through lugforth's `forth2c`, which translates
+compiled words to C and loads the machine code made by `cc`. Two patches
+against the first forth2c (`forth2c-locals.patch` is now part of lugforth's
+`forth2c.fs`, with `?dup if`; kept for the record) and `qaranta-for-forth2c.patch` (`dirs` without
+`case`, no `?dup`: the depth of the stack must not depend on the path).
+Level 5 went from about 1.2 s (threaded) to 0.14 s once `alpha-beta` and the
+words it calls are compiled, after a one-off 0.5 s of `cc`. The figures for the
+small levels are noise. The `lugforth` column above is the build of 28 December 2026
+(the old one of 16 December took 2.3 s at level 5).
+
+## Game benchmark (`./game_bench.sh`)
+
+The engine plays itself: level 4, 10 half moves from the start, no shuffle, no
+noise, in one process. All ports play the same ten moves (`g4-h5 b5-g5 h5-g6
+h8-a8 g6-f6 f7-c7 f6-e5 d6-a3 e3-a7 a3-c1`) with the same 47796 nodes in total.
+Start of the system taken off for lugforth and gforth, kept for `uxncli`.
+
+| engine | seconds | | engine | seconds |
+|---|---:|---|---|---:|
+| Red/System | 0.20 | | lugforth | 0.90 |
+| LuaJIT | 0.20 | | lugforth-jit (cc included) | 1.2 |
+| gforth-fast | 0.17 | | Uxn (uxncli) | 2.8 |
+| gforth | 0.77 | | Tcl | 6.2 |
+| Lua 5.1 | 1.4 | | Red (compiled) | 21.7 |
+| | | | Red (interpreter) | 67.7 |
+
+A game shows what one move hides: the start-up cost (diluted), the warm-up of
+LuaJIT (it reaches Red/System's speed), and the `cc` runs of the lugforth JIT
+(see below).
+
+## The JIT of lugforth (`examples/utils/forth2c/jit.fs` in the lugforth sources)
+
+    lugforth-jit program.fs        # or: lugforth examples/utils/forth2c/jit.fs program.fs
+
+runs a Forth program unchanged and compiles its hot words by itself: each
+colon word gets a prologue that counts its calls; at 1000 calls it is queued;
+after a quiet moment the queued words and their callees are translated to C
+together, one `cc -O2` makes one library, `dlopen` loads it, and the words are
+replaced in place. A word `forth2c` refuses stays threaded code. (`JIT_LIMIT=`,
+`JIT_VERBOSE=1`.) Details, tests and limits: `examples/utils/forth2c/README.md`.
+
+Level 5, 10 half moves, `cc` included, start of the system taken off (a quiet
+machine, seconds):
+
+| | s |
+|---|---:|
+| lugforth (threaded code) | 4.9 |
+| lugforth-jit, `qaranta.fs` as it was (`dirs` with a `case` with no default) | 1.1 |
+| lugforth-jit, `dirs` written with `exit` (`forth/qaranta-dirs.patch`, now in lugforth) | 1.2 |
+| gforth-fast | 0.95 |
+| gforth | 4.2 |
+
+`dirs` ended with a `case` that has no default: the path where nothing matches
+leaves one cell less than the others, and `forth2c` needs one depth per point of
+the code. First it refused `dirs` and every word that calls it, nearly the whole
+search, so the JIT gained nothing (5.9 s, a fifth slower than threaded code, for
+the counting). Now the JIT keeps the depth most paths bring at such a join and
+does not follow the others (they never run here); `compile-c` stays strict. The
+patch rewrites `dirs` without `case` anyway, and lugforth has it.
+
+Short games lose: the `cc` runs cost 0.2 to 0.5 s each (level 4, 10 half moves:
+1.2 s against 0.9 s threaded).
+
+Reproduce: `LUGFORTH=path/to/lugforth LEVEL=5 forth/game_bench.sh` (`lugforth-jit`
+is `~/src/lugforth/out/posix/lugforth-jit`, or `LUGFORTH_JIT=`). Timings move with the load of
+the machine (they were taken while it was quiet; a shared one gave 2 to 3 times
+more for every engine, the ratios stayed).
