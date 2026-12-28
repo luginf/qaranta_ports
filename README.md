@@ -45,9 +45,10 @@ machine:
   gforth about 0.03 s) since they are timed from outside, as `uxncli`'s.
   The Forth source is the original `qaranta.fs`; only the call to `shuffle` is
   removed on the fly.
-* Red/System, compiled to native code, and LuaJIT (a tracing JIT) are level;
-  plain Lua 5.1 beats gforth only on the smallest levels but is the fastest
-  of the bytecode interpreters (Uxn, Tcl, Red).
+* Red/System (native code) and LuaJIT (tracing JIT) are level, far ahead. Then
+  gforth, lugforth and plain Lua 5.1 (the fastest of the pure interpreters:
+  Uxn, Tcl, Red come after it). Small levels are dominated by start-up time
+  for the Forth and Uxn figures.
 
 ## What the columns are
 
