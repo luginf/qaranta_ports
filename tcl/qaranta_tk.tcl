@@ -92,6 +92,7 @@ namespace eval g {
     }
     proc play-as {s} {
         variable computer; variable flipped; variable selected
+        variable mode; set mode ai
         set flipped [expr {$s == 1}]; set computer [expr {1 - $s}]; set selected -1
         redraw; schedule
     }
@@ -99,10 +100,16 @@ namespace eval g {
         variable computer
         play-as [expr {$computer < 0 ? $::q::side : $computer}]
     }
-    proc two-players {} {
-        variable computer
-        set computer [expr {$computer < 0 ? 1 - $::q::side : -1}]
+    variable mode ai          ;# shown by the two radiobuttons: ai or two
+    proc set-mode {m} {       ;# ai: the computer takes the side to move; two: nobody
+        variable computer; variable mode
+        set computer [expr {$m eq "two" ? -1 : ($computer < 0 ? 1 - $::q::side : $computer)}]
+        set mode $m
         redraw; schedule
+    }
+    proc two-players {} {     ;# the key t: the other mode
+        variable computer
+        set-mode [expr {$computer < 0 ? "ai" : "two"}]
     }
 
     # ---- screen ----
@@ -199,10 +206,11 @@ frame .bar
 button .bar.new  -text "New"  -command g::restart
 button .bar.undo -text "Undo" -command g::take-back
 button .bar.flip -text "Change sides" -command g::change-sides
-button .bar.two  -text "2 players / vs computer" -command g::two-players
+radiobutton .bar.ai  -text "vs computer" -variable g::mode -value ai  -indicatoron 0 -command {g::set-mode ai}
+radiobutton .bar.two -text "2 players"    -variable g::mode -value two -indicatoron 0 -command {g::set-mode two}
 label .bar.lv -text "Level"
 foreach l {1 2 3 4 5} {radiobutton .bar.l$l -text $l -variable g::level -value $l -indicatoron 0 -width 2}
-pack .bar.new .bar.undo .bar.flip .bar.two .bar.lv -side left -padx 2
+pack .bar.new .bar.undo .bar.flip .bar.ai .bar.two .bar.lv -side left -padx 2
 foreach l {1 2 3 4 5} {pack .bar.l$l -side left}
 label .status -textvariable g::status -anchor w
 pack .bar -side top -fill x

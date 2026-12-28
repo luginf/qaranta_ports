@@ -117,7 +117,9 @@ view/flags compose [
 	button "New"       [restart]
 	button "Undo"      [take-back]
 	button "Sides"     [change-sides]
-	button "2 players" [two-players]
+	mode: drop-list 110 data ["vs computer" "2 players"] select 1 [
+		if (face/selected = 2) <> (computer < 0) [two-players]
+	]
 	drop-list data ["level 1" "level 2" "level 3" "level 4" "level 5"] select 3 [
 		level: face/selected
 	]

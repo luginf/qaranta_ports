@@ -5,6 +5,7 @@
 cd "$(dirname "$0")"; export LC_ALL=C
 echo "== Tcl";   tclsh tcl/bench_game.tcl
 echo "== Lua";   lua lua/bench_game.lua; luajit lua/bench_game.lua
+echo "== Racket"; racket racket/bench-game.rkt
 echo "== Uxn (uxncli)"
 (cd uxn && uxnasm bench.tal bench.rom >/dev/null 2>&1)
 s=$(date +%s.%N); out=$(echo g | uxncli uxn/bench.rom); e=$(date +%s.%N)

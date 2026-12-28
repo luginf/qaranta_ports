@@ -2,8 +2,10 @@
   Mouse: take a piece, then click where it goes.
   Keys: n new game, u take back, f change sides, t two players / against the
   computer, 1-5 level. Status bar (no text, no font): the token of the side to
-  move (three tokens of the winner when the game is over), the level as dots,
-  the piece of the computer (framed while it thinks). Screen 256x288.
+  move (three tokens of the winner when the game is over), the level as dots
+  (click them for the next level),
+  the piece of the computer (framed while it thinks), or a white and a black
+  piece side by side in two-player mode. Screen 256x288.
   Palette: 0 light square, 1 dark square, 2 white piece, 3 black piece.
   QARANTA: (c) 2026 Steve Gardner (explaya), CC BY-NC 4.0. )
 
@@ -133,7 +135,13 @@
 	&same POP BRK
 	&press
 	.cy LDZ2 #0100 LTH2 ?&board
-	BRK
+	( the status bar: a click on the level dots goes to the next level, 5 back to 1 )
+	.cx LDZ2 #0060 LTH2 ?&sbn
+	.cx LDZ2 #0080 LTH2 #00 EQU ?&sbn
+	.level LDZ2 NIP INC DUP #06 LTH ?&lvok
+	POP #01
+	&lvok #00 SWP .level STZ2 redraw
+	&sbn BRK
 	&board
 	.cx LDZ2 #0100 LTH2 ?&in
 	BRK
@@ -259,13 +267,14 @@
 	.u-i LDZ INC DUP .u-i STZ #04 LTH ?&dl
 	.u-dy LDZ2 #0008 SUB2 .u-dy STZ2
 	( the computer )
-	.comp LDZ #ff EQU ?&nocomp
 	#00a0 .u-dx STZ2
+	.comp LDZ #ff EQU ?&nocomp
 	.comp LDZ #04 MUL #02 ADD draw-piece
 	.wait LDZ ?&fr
 	JMP2r
 	&fr #05 #00 shape-addr #0a draw-16
-	&nocomp JMP2r
+	&nocomp ( two players: both tokens, no frame )
+	#02 draw-piece #00b0 .u-dx STZ2 #06 draw-piece JMP2r
 
 @kind-shape 00 01 03 04
 

@@ -80,8 +80,10 @@ function love.load()
   Q.new_game()
   layout()
   buttons = {
-    {"New", restart}, {"Undo", takeBack}, {"Sides", changeSides}, {"2P/AI", twoPlayers},
+    {"New", restart, 50}, {"Undo", takeBack, 50}, {"Sides", changeSides, 52}, {"vs AI", function() if computer < 0 then twoPlayers() end end, 52, nil, function() return computer >= 0 end},
+    {"2 players", function() computer = -1 end, 74, nil, function() return computer < 0 end},
   }
+  for n = 1, 5 do buttons[#buttons + 1] = {tostring(n), function() level = n end, 28, n} end -- level 1-5
 end
 function love.resize() layout() end
 
@@ -126,13 +128,16 @@ function love.draw()
   -- top bar
   local bx = 4
   for i, b in ipairs(buttons) do
-    local bw = 64
+    local bw = b[3] or 64
+    if b[4] == 1 then   -- the level buttons: a label first
+      love.graphics.setColor(1, 1, 1); love.graphics.print("Level", bx + 4, 10); bx = bx + 44
+    end
     b.x, b.y, b.w, b.h = bx, 4, bw, bar - 8
-    love.graphics.setColor(0.8, 0.8, 0.8); love.graphics.rectangle("fill", b.x, b.y, bw, b.h, 4)
+    if b[4] == level or (b[5] and b[5]()) then love.graphics.setColor(0.88, 0.75, 0.12) else love.graphics.setColor(0.8, 0.8, 0.8) end
+    love.graphics.rectangle("fill", b.x, b.y, bw, b.h, 4)
     love.graphics.setColor(0, 0, 0); love.graphics.printf(b[1], b.x, b.y + 6, bw, "center")
     bx = bx + bw + 4
   end
-  love.graphics.setColor(1, 1, 1); love.graphics.print("Level " .. level .. " (1-5)", bx + 8, 10)
   -- board
   local tg = targets()
   for sq = 0, 63 do

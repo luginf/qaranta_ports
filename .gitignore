@@ -8,3 +8,4 @@ qaranta-sys-bench
 qaranta-game-bench
 qaranta-sys-game-bench
 *.sym
+compiled/
