@@ -2,3 +2,6 @@ qaranta-view
 qaranta-tests
 qaranta-sys-tests
 qaranta-console
+qaranta-bench
+qaranta-sys-bench
+*.rom

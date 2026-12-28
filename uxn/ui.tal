@@ -1,0 +1,274 @@
+( QARANTA for Varvara: a window on the engine of engine.tal.
+  Mouse: take a piece, then click where it goes.
+  Keys: n new game, u take back, f change sides, t two players / against the
+  computer, 1-5 level. Status bar (no text, no font): the token of the side to
+  move (three tokens of the winner when the game is over), the level as dots,
+  the piece of the computer (framed while it thinks). Screen 256x288.
+  Palette: 0 light square, 1 dark square, 2 white piece, 3 black piece.
+  QARANTA: (c) 2026 Steve Gardner (explaya), CC BY-NC 4.0. )
+
+~vars.tal
+
+|0100
+@on-reset ( -> )
+	#0100 #22 DEO2 #0120 #24 DEO2
+	#daf2 #08 DEO2 #c7f2 #0a DEO2 #a5e3 #0c DEO2
+	;on-screen #20 DEO2
+	;on-mouse #90 DEO2
+	;on-key #80 DEO2
+	#c5 DEI #c6 DEI #0001 ORA2 .rng STZ2
+	#0003 .level STZ2
+	#01 .comp STZ
+	#01 .shuf STZ
+	new-game
+	redraw
+	BRK
+
+( ---- the game ---- )
+@computer-turn ( -- f )
+	.comp LDZ #ff NEQ .side LDZ2 NIP .comp LDZ EQU AND outcome #00 EQU AND JMP2r
+
+@has-move ( m* -- f )
+	.u-hm STZ2 #0000 .u-hi STZ2
+	&l .u-hi LDZ2 .numlegal LDZ2 LTH2 ?&b #00 JMP2r
+	&b .u-hi LDZ2 mlist-get .u-hm LDZ2 EQU2 ?&y
+	.u-hi LDZ2 INC2 .u-hi STZ2 !&l
+	&y #01 JMP2r
+
+@has-from ( g -- f )
+	.u-hg STZ #0000 .u-hi STZ2
+	&l .u-hi LDZ2 .numlegal LDZ2 LTH2 ?&b #00 JMP2r
+	&b .u-hi LDZ2 mlist-get #08 SFT2 NIP .u-hg LDZ EQU ?&y
+	.u-hi LDZ2 INC2 .u-hi STZ2 !&l
+	&y #01 JMP2r
+
+@play-move ( m* -- )
+	DUP2 .lastm STZ2 make-move
+	#00 .sel STZ #00 .wait STZ
+	redraw JMP2r
+
+@click ( g -- )
+	.u-cg STZ
+	outcome ?&ret computer-turn ?&ret
+	legal .numlegal STZ2
+	.u-cg LDZ has-from ?&pick
+	.sel LDZ #00 EQU ?&ret
+	.sel LDZ .u-cg LDZ DUP2 has-move ?&mv
+	POP2 #00 .sel STZ redraw JMP2r
+	&mv play-move JMP2r
+	&pick
+	.u-cg LDZ .sel LDZ EQU ?&unsel
+	.u-cg LDZ .sel STZ redraw JMP2r
+	&unsel #00 .sel STZ redraw
+	&ret JMP2r
+
+@restart
+	new-game #0000 .lastm STZ2 #00 .sel STZ #00 .wait STZ
+	redraw JMP2r
+
+@take-back
+	.nmoves LDZ2 #0000 EQU2 ?&ret
+	unmake-move
+	.comp LDZ #ff EQU ?&nc
+	.side LDZ2 NIP .comp LDZ EQU .nmoves LDZ2 #0000 GTH2 AND #00 EQU ?&nc
+	unmake-move
+	&nc
+	.nmoves LDZ2 #0000 EQU2 ?&none
+	.nmoves LDZ2 #0001 SUB2 ;history ld2 .lastm STZ2 !&done
+	&none #0000 .lastm STZ2
+	&done #00 .sel STZ #00 .wait STZ redraw
+	&ret JMP2r
+
+@play-as ( s -- )
+	DUP .flip STZ #01 SWP SUB .comp STZ
+	#00 .sel STZ redraw JMP2r
+
+@change-sides
+	.comp LDZ #ff EQU ?&n
+	.comp LDZ play-as JMP2r
+	&n .side LDZ2 NIP play-as JMP2r
+
+@two-players
+	.comp LDZ #ff EQU ?&on
+	#ff .comp STZ redraw JMP2r
+	&on #01 .side LDZ2 NIP SUB .comp STZ redraw JMP2r
+
+( ---- events ---- )
+@on-screen ( -> )
+	computer-turn ?&ct
+	BRK
+	&ct
+	.wait LDZ ?&go
+	#01 .wait STZ redraw BRK
+	&go
+	#00 .wait STZ
+	think DUP2 #0000 EQU2 ?&none
+	play-move BRK
+	&none POP2 redraw BRK
+
+@on-key ( -> )
+	#83 DEI
+	DUP #6e EQU ?&n
+	DUP #75 EQU ?&u
+	DUP #66 EQU ?&f
+	DUP #74 EQU ?&t
+	DUP #31 LTH ?&x
+	DUP #35 GTH ?&x
+	#30 SUB #00 SWP .level STZ2 redraw BRK
+	&n POP restart BRK
+	&u POP take-back BRK
+	&f POP change-sides BRK
+	&t POP two-players BRK
+	&x POP BRK
+
+@on-mouse ( -> )
+	( the cursor, on the foreground layer )
+	.cx LDZ2 .cy LDZ2 ;empty #41 draw-tile
+	#92 DEI2 .cx STZ2 #94 DEI2 .cy STZ2
+	.cx LDZ2 .cy LDZ2 ;cursor #4a draw-tile
+	#96 DEI #01 AND
+	DUP .mdown LDZ EQU ?&same
+	DUP .mdown STZ ?&press
+	BRK
+	&same POP BRK
+	&press
+	.cy LDZ2 #0100 LTH2 ?&board
+	BRK
+	&board
+	.cx LDZ2 #0100 LTH2 ?&in
+	BRK
+	&in
+	.cy LDZ2 #05 SFT2 NIP .cx LDZ2 #05 SFT2 NIP
+	.flip LDZ #00 EQU ?&nf
+	#07 SWP SUB SWP #07 SWP SUB SWP
+	&nf
+	SWP #30 SFT ADD sq>g click
+	BRK
+
+( ---- drawing ---- )
+@draw-tile ( x* y* addr* ctrl -- )
+	.u-dc STZ #2c DEO2 #2a DEO2 #28 DEO2 .u-dc LDZ #2f DEO JMP2r
+
+( the 16 tiles of a 32x32 sprite at u-dx u-dy )
+@draw-16 ( addr* blend -- )
+	.u-tb STZ .u-ta STZ2
+	#00 .u-ti STZ
+	&l
+	.u-dx LDZ2 .u-ti LDZ #03 AND #00 SWP #30 SFT2 ADD2
+	.u-dy LDZ2 .u-ti LDZ #02 SFT #00 SWP #30 SFT2 ADD2
+	.u-ta LDZ2 .u-ti LDZ #00 SWP #30 SFT2 ADD2
+	.u-tb LDZ draw-tile
+	.u-ti LDZ INC DUP .u-ti STZ #10 LTH ?&l
+	JMP2r
+
+@shape-addr ( shape mask -- addr* )
+	SWP #10 SFT ADD #00 SWP #70 SFT2 ;shapes ADD2 JMP2r
+
+@sq>xy ( sq -- )
+	DUP #07 AND SWP #03 SFT
+	.flip LDZ #00 EQU ?&nf
+	#07 SWP SUB SWP #07 SWP SUB SWP
+	&nf
+	#00 SWP #50 SFT2 .u-dy STZ2
+	#00 SWP #50 SFT2 .u-dx STZ2
+	JMP2r
+
+@sq>g ( sq -- g ) DUP #03 SFT #01 ADD #0a MUL SWP #07 AND ADD INC JMP2r
+
+@draw-dots ( p -- )
+	DUP #04 LTH .u-pw STZ
+	.u-dy LDZ2 #0018 ADD2 .u-dy STZ2
+	stamina-of .u-n STZ
+	#00 .u-i STZ
+	&l
+	.u-dx LDZ2 .u-i LDZ #00 SWP #30 SFT2 ADD2
+	.u-dy LDZ2
+	;dots .u-n LDZ #00 SWP #50 SFT2 ADD2 .u-i LDZ #00 SWP #30 SFT2 ADD2
+	#0a .u-pw LDZ #05 MUL ADD draw-tile
+	.u-i LDZ INC DUP .u-i STZ #04 LTH ?&l
+	.u-dy LDZ2 #0018 SUB2 .u-dy STZ2
+	JMP2r
+
+@stamina-of ( p -- n ) used-get #07 SWP SUB JMP2r
+
+@draw-piece ( p -- )
+	DUP #04 LTH .u-pw STZ
+	DUP #03 AND #00 SWP ;kind-shape ADD2 LDA
+	SWP #04 LTH #00 EQU OVR #01 EQU AND ADD .u-ps STZ
+	.u-ps LDZ #00 shape-addr #0f .u-pw LDZ #05 MUL SUB draw-16
+	.u-ps LDZ #01 shape-addr #0a .u-pw LDZ #05 MUL ADD draw-16
+	JMP2r
+
+@draw-square ( sq -- )
+	DUP .u-sq STZ sq>xy
+	.u-sq LDZ sq>g .u-g STZ
+	.u-g LDZ #00 SWP cell-at #fe EQU ?&void
+	.u-sq LDZ DUP #03 SFT SWP #07 AND ADD #01 AND ?&dark
+	#08 #00 shape-addr #01 draw-16 !&bg
+	&dark #09 #00 shape-addr #01 draw-16 !&bg
+	&void #09 #00 shape-addr #03 draw-16
+	&bg
+	( last move )
+	.lastm LDZ2 ORA #00 EQU ?&nolast
+	.lastm LDZ .u-g LDZ EQU .lastm INC LDZ .u-g LDZ EQU ORA ?&mark
+	!&nolast
+	&mark #07 #00 shape-addr #0a draw-16
+	&nolast
+	.u-g LDZ #00 SWP cell-at
+	DUP #00 NEQ OVR #09 LTH AND ?&piece
+	POP
+	.sel LDZ #00 NEQ ?&tgt JMP2r
+	&tgt .sel LDZ .u-g LDZ has-move ?&dot
+	JMP2r
+	&dot #06 #00 shape-addr #0a draw-16 JMP2r
+	&piece
+	#01 SUB DUP draw-piece draw-dots
+	.sel LDZ .u-g LDZ EQU ?&frame
+	JMP2r
+	&frame #05 #00 shape-addr #0a draw-16
+	JMP2r
+
+@redraw
+	legal .numlegal STZ2
+	#00 .u-ri STZ
+	&l .u-ri LDZ draw-square .u-ri LDZ INC DUP .u-ri STZ #40 LTH ?&l
+	draw-status
+	JMP2r
+
+@draw-status
+	#0100 .u-dy STZ2
+	#00 &b DUP #00 SWP #50 SFT2 .u-dx STZ2
+	#09 #00 shape-addr #01 draw-16
+	INC DUP #08 LTH ?&b POP
+	( token of the side to move, or three winners )
+	#0000 .u-dx STZ2
+	outcome ?&over
+	.side LDZ2 NIP #04 MUL #03 ADD draw-piece
+	!&level
+	&over
+	#01 .side LDZ2 NIP SUB #04 MUL #03 ADD
+	DUP draw-piece #0020 .u-dx STZ2 DUP draw-piece #0040 .u-dx STZ2 draw-piece
+	&level
+	#0060 .u-dx STZ2
+	.u-dy LDZ2 #0008 ADD2 .u-dy STZ2
+	;dots .level LDZ2 NIP #00 SWP #50 SFT2 ADD2 .u-ta STZ2
+	#00 .u-i STZ
+	&dl
+	.u-dx LDZ2 .u-i LDZ #00 SWP #30 SFT2 ADD2 .u-dy LDZ2
+	.u-ta LDZ2 .u-i LDZ #00 SWP #30 SFT2 ADD2 #0a draw-tile
+	.u-i LDZ INC DUP .u-i STZ #04 LTH ?&dl
+	.u-dy LDZ2 #0008 SUB2 .u-dy STZ2
+	( the computer )
+	.comp LDZ #ff EQU ?&nocomp
+	#00a0 .u-dx STZ2
+	.comp LDZ #04 MUL #02 ADD draw-piece
+	.wait LDZ ?&fr
+	JMP2r
+	&fr #05 #00 shape-addr #0a draw-16
+	&nocomp JMP2r
+
+@kind-shape 00 01 03 04
+
+~engine.tal
+~shapes.tal
+~arrays.tal

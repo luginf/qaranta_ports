@@ -1,0 +1,31 @@
+~vars.tal
+
+|0100
+@on-reset ( -> )
+	;on-console #10 DEO2
+	BRK
+
+@on-console ( -> )
+	#12 DEI
+	DUP #31 LTH ?&ignore
+	DUP #35 GTH ?&ignore
+	#30 SUB #00 SWP .level STZ2
+	run-bench
+	#80 #0f DEO
+	BRK
+	&ignore POP BRK
+
+@run-bench
+	new-game
+	#00 .shuf STZ
+	think .rb-m STZ2
+	;s-level print-str .level LDZ2 print-dec
+	;s-move print-str .rb-m LDZ print-cell #2d EMIT .rb-m INC LDZ print-cell
+	;s-nodes print-str .nodes LDZ2 print-dec
+	;s-legal print-str new-game legal print-dec
+	#0a EMIT
+	JMP2r
+
+
+~engine.tal
+~arrays.tal

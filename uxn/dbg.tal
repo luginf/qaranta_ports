@@ -1,0 +1,509 @@
+( QARANTA engine and benchmark in Uxntal for Varvara/uxn.
+
+  Port of examples/games/qaranta/qaranta.fs (Lugforth); same algorithm as
+  ../tcl/qaranta.tcl and ../red/qaranta.red.
+  QARANTA, its rules and pieces: (c) 2026 Steve Gardner (explaya),
+  https://qarantagame.itch.io/qaranta. This port is under the same licence
+  as the rules, CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+
+  Grid: 10x10 cells (8x8 board + border), cell: 0 free, 1..8 piece+1,
+  ff off the board, fe void. Squares are not used inside the engine.
+  A move is a short: from-cell * 256 + to-cell (the piece is read from the
+  grid, since 17 bits would not fit a short).
+  Usage:  echo 4 | uxncli qaranta.rom     (level 1..5; no shuffle, no noise
+  below level 2) prints the move found from the start and the node count. )
+
+%NEG2 { #0000 SWP2 SUB2 }
+%LTS2 { #8000 ADD2 SWP2 #8000 ADD2 SWP2 LTH2 }
+%GTS2 { #8000 ADD2 SWP2 #8000 ADD2 SWP2 GTH2 }
+%EMIT { #18 DEO }
+%PLYUP { .ply LDZ2 INC2 .ply STZ2 }
+%PLYDN { .ply LDZ2 #0001 SUB2 .ply STZ2 }
+
+|0000
+	@side $2 @nmoves $2 @mtop $2 @ply $2 @nodes $2 @level $2
+	@numlegal $2 @rng $2 @shuf $1 @sdepth $1 @noise $1
+	@gp $1 @gfrom $2 @gdp $2 @gd $2 @gg $2 @pm $1
+	@mk-m $2 @mk-f $1 @mk-t $1 @mk-p $1
+	@un-m $2 @un-f $1 @un-t $1 @un-p $1
+	@cc-m $2
+	@bf-k $2 @bf-n $2 @bf-b $2 @bf-v $2 @bf-i $2
+	@mo-old $2 @mo-base $2
+	@ml-p $1 @ml-n $2 @ml-i $1 @ml-pp $1
+	@r-p $1 @r-l $1 @r-s $1 @r-h $1 @r-t $1 @r-g $2 @r-hh $2
+	@r-dp0 $2 @r-dp $2 @r-d $2 @r-n $1 @r-j $1
+	@es-s $1 @es-o $1 @pd-n $1 @zr $1 @zc $1
+	@rt-alpha $2 @rt-i $2 @rt-s $2 @rt-depth $2 @rt-full $1
+	@sh-i $2 @sh-j $2 @sb-i $2 @sb-j $2 @sr-i $2 @sr-j $2
+	@ch-best $2 @ch-bi $2 @ch-i $2 @ch-v $2 @th-d $1 @rb-m $2
+
+|0100
+@on-reset ( -> )
+	;on-console #10 DEO2
+	BRK
+
+@on-console ( -> )
+	#12 DEI
+	DUP #31 LTH ?&ignore
+	DUP #35 GTH ?&ignore
+	#30 SUB #00 SWP .level STZ2
+	run-bench
+	#80 #0f DEO
+	BRK
+	&ignore POP BRK
+
+@run-bench
+	new-game
+	#00 .shuf STZ
+	think .rb-m STZ2
+	;s-level print-str .level LDZ2 print-dec
+	#0a EMIT new-game #00 moves-left print-dec #20 EMIT #01 moves-left print-dec #20 EMIT #00 mobility print-dec #20 EMIT #01 mobility print-dec #20 EMIT evaluate-side print-sdec #0a EMIT
+	#00 &rl DUP #07 reach print-dec #20 EMIT INC DUP #08 LTH ?&rl POP #0a EMIT
+	#0000 &dl DUP2 ;scores ld2 print-sdec #20 EMIT INC2 DUP2 #000d LTH2 ?&dl POP2 #0a EMIT
+	;s-move print-str .rb-m LDZ print-cell #2d EMIT .rb-m INC LDZ print-cell
+	;s-nodes print-str .nodes LDZ2 print-dec
+	;s-legal print-str new-game legal print-dec
+	#0a EMIT
+	JMP2r
+
+( ---- printing ---- )
+@print-str ( addr* -- )
+	&l LDAk DUP ?&go POP POP2 JMP2r
+	&go EMIT INC2 !&l
+
+@print-sdec ( n* -- ) DUP2 #8000 LTH2 ?&pos #2d EMIT NEG2 &pos print-dec JMP2r
+
+@print-dec ( n* -- )
+	#00 .pd-n STZ
+	&l DUP2 #000a DIV2 DUP2 #000a MUL2 ROT2 SWP2 SUB2 NIP STH
+	.pd-n LDZ INC .pd-n STZ
+	DUP2 #0000 NEQ2 ?&l POP2
+	&p STHr #30 ADD EMIT
+	.pd-n LDZ #01 SUB DUP .pd-n STZ ?&p
+	JMP2r
+
+@print-cell ( g -- )
+	DUP #0a DIV DUP #0a MUL ROT SWP SUB #60 ADD EMIT
+	#39 SWP SUB EMIT
+	JMP2r
+
+( ---- arrays ---- )
+@ld2 ( idx* base* -- val* ) SWP2 #10 SFT2 ADD2 LDA2 JMP2r
+@st2 ( val* idx* base* -- ) SWP2 #10 SFT2 ADD2 STA2 JMP2r
+@fget ( base* -- val* ) .ply LDZ2 SWP2 ld2 JMP2r
+@fset ( val* base* -- ) .ply LDZ2 SWP2 st2 JMP2r
+@mlist-get ( i* -- m* ) ;mlist ld2 JMP2r
+@legal-move ( i* -- m* ) ;mlist ld2 JMP2r
+@cuts-get ( i* -- v* ) ;cuts ld2 JMP2r
+@cuts-set ( v* i* -- ) ;cuts st2 JMP2r
+@cell-at ( g* -- c ) ;grid ADD2 LDA JMP2r
+@cell-set ( c g* -- ) ;grid ADD2 STA JMP2r
+@pos-get ( p -- g* ) #00 SWP ;pos ADD2 LDA #00 SWP JMP2r
+@pos-set ( g p -- ) #00 SWP ;pos ADD2 STA JMP2r
+@used-get ( p -- n ) #00 SWP ;used ADD2 LDA JMP2r
+@used-set ( n p -- ) #00 SWP ;used ADD2 STA JMP2r
+
+( ---- the board ---- )
+@clear-board
+	#00 &a #ff OVR #00 SWP cell-set INC DUP #64 LTH ?&a POP
+	#01 .zr STZ
+	&r #01 .zc STZ
+	&c #00 .zr LDZ #0a MUL .zc LDZ ADD #00 SWP cell-set
+	.zc LDZ INC DUP .zc STZ #09 LTH ?&c
+	.zr LDZ INC DUP .zr STZ #09 LTH ?&r
+	#00 &u #07 OVR used-set INC DUP #08 LTH ?&u POP
+	JMP2r
+
+@new-game
+	clear-board
+	#0000 .side STZ2 #0000 .nmoves STZ2 #0000 .mtop STZ2
+	#00
+	&l
+	DUP #00 SWP ;start-pos ADD2 LDA
+	OVR #01 ADD OVR #00 SWP cell-set
+	OVR pos-set
+	#00 OVR used-set
+	INC DUP #08 LTH ?&l
+	POP JMP2r
+
+( ---- moves ---- )
+@dirs-of ( p -- addr* )
+	DUP #03 AND
+	DUP #00 EQU ?&dia
+	DUP #02 EQU ?&sqr
+	DUP #03 EQU ?&cir
+	POP #04 LTH ?&up
+	;dirs-down JMP2r
+	&up ;dirs-up JMP2r
+	&dia POP2 ;dirs-d JMP2r
+	&sqr POP2 ;dirs-s JMP2r
+	&cir POP2 ;dirs-c JMP2r
+
+@gen-piece ( p -- )
+	.gp STZ
+	.gp LDZ used-get #07 LTH ?&ok JMP2r
+	&ok
+	.gp LDZ pos-get .gfrom STZ2
+	.gp LDZ dirs-of .gdp STZ2
+	&dl
+	.gdp LDZ2 LDA2 DUP2 #0000 EQU2 ?&dend
+	.gd STZ2
+	.gfrom LDZ2 .gd LDZ2 ADD2 .gg STZ2
+	&sl
+	.gg LDZ2 cell-at #00 NEQ ?&dnext
+	.gfrom LDZ2 #80 SFT2 .gg LDZ2 ORA2
+	.mtop LDZ2 ;mlist st2
+	.mtop LDZ2 INC2 .mtop STZ2
+	.gg LDZ2 .gd LDZ2 ADD2 .gg STZ2
+	!&sl
+	&dnext
+	.gdp LDZ2 INC2 INC2 .gdp STZ2
+	!&dl
+	&dend POP2 JMP2r
+
+@gen ( -- n* )
+	.mtop LDZ2
+	.side LDZ2 NIP #04 MUL
+	DUP gen-piece DUP INC gen-piece DUP #02 ADD gen-piece #03 ADD gen-piece
+	.mtop LDZ2 SWP2 SUB2
+	JMP2r
+
+@legal ( -- n* ) #0000 .mtop STZ2 gen JMP2r
+
+@piece-moves ( p -- f )
+	.pm STZ
+	.pm LDZ used-get #07 LTH ?&ok #00 JMP2r
+	&ok
+	.pm LDZ pos-get .gfrom STZ2
+	.pm LDZ dirs-of .gdp STZ2
+	&l
+	.gdp LDZ2 LDA2 DUP2 #0000 EQU2 ?&none
+	.gfrom LDZ2 ADD2 cell-at #00 EQU ?&yes
+	.gdp LDZ2 INC2 INC2 .gdp STZ2
+	!&l
+	&yes #01 JMP2r
+	&none POP2 #00 JMP2r
+
+@can-move ( s -- f )
+	#04 MUL
+	DUP piece-moves ?&y
+	DUP INC piece-moves ?&y
+	DUP #02 ADD piece-moves ?&y
+	#03 ADD piece-moves JMP2r
+	&y POP #01 JMP2r
+
+@make-move ( m* -- )
+	.mk-m STZ2
+	.nmoves LDZ2 INC2 .nmoves STZ2
+	.mk-m LDZ2 .nmoves LDZ2 #0001 SUB2 ;history st2
+	.mk-m LDZ .mk-f STZ .mk-m INC LDZ .mk-t STZ
+	.mk-f LDZ #00 SWP cell-at #01 SUB .mk-p STZ
+	#fe .mk-f LDZ #00 SWP cell-set
+	.mk-p LDZ #01 ADD .mk-t LDZ #00 SWP cell-set
+	.mk-t LDZ .mk-p LDZ pos-set
+	.mk-p LDZ used-get #01 ADD .mk-p LDZ used-set
+	.side LDZ2 #0001 EOR2 .side STZ2
+	JMP2r
+
+@unmake-move
+	.nmoves LDZ2 #0000 NEQ2 ?&go JMP2r
+	&go
+	.nmoves LDZ2 #0001 SUB2 ;history ld2 .un-m STZ2
+	.nmoves LDZ2 #0001 SUB2 .nmoves STZ2
+	.un-m LDZ .un-f STZ .un-m INC LDZ .un-t STZ
+	.un-t LDZ #00 SWP cell-at #01 SUB .un-p STZ
+	#00 .un-t LDZ #00 SWP cell-set
+	.un-p LDZ #01 ADD .un-f LDZ #00 SWP cell-set
+	.un-f LDZ .un-p LDZ pos-set
+	.un-p LDZ used-get #01 SUB .un-p LDZ used-set
+	.side LDZ2 #0001 EOR2 .side STZ2
+	JMP2r
+
+( ---- the evaluation ---- )
+( free squares piece p can reach, up to limit: flood fill )
+@reach ( p limit -- n* )
+	.r-l STZ .r-p STZ
+	.r-p LDZ pos-get NIP DUP .r-s STZ
+	#01 OVR #00 SWP ;seen ADD2 STA
+	;queue STA
+	#00 .r-h STZ #01 .r-t STZ
+	.r-p LDZ dirs-of .r-dp0 STZ2
+	&w
+	.r-l LDZ .r-t LDZ LTH #00 EQU .r-h LDZ .r-t LDZ LTH AND ?&wb
+	!&wend
+	&wb
+	.r-h LDZ #00 SWP ;queue ADD2 LDA #00 SWP .r-g STZ2
+	.r-h LDZ INC .r-h STZ
+	.r-dp0 LDZ2 .r-dp STZ2
+	&dl
+	.r-dp LDZ2 LDA2 DUP2 #0000 EQU2 ?&dend
+	.r-d STZ2
+	.r-g LDZ2 .r-d LDZ2 ADD2 .r-hh STZ2
+	&sl
+	.r-hh LDZ2 cell-at #00 NEQ ?&snext
+	.r-hh LDZ2 ;seen ADD2 LDA ?&skip
+	#01 .r-hh LDZ2 ;seen ADD2 STA
+	.r-hh LDZ2 NIP .r-t LDZ #00 SWP ;queue ADD2 STA
+	.r-t LDZ INC .r-t STZ
+	&skip
+	.r-hh LDZ2 .r-d LDZ2 ADD2 .r-hh STZ2
+	!&sl
+	&snext
+	.r-dp LDZ2 INC2 INC2 .r-dp STZ2
+	!&dl
+	&dend POP2 !&w
+	&wend
+	.r-t LDZ #00 SWP print-dec #20 EMIT .r-l LDZ #00 SWP print-dec #3d EMIT
+	.r-t LDZ #01 SUB .r-l LDZ OVR OVR GTH ?{ SWP } POP .r-n STZ
+	#00 .r-j STZ
+	&cl
+	#00 .r-j LDZ #00 SWP ;queue ADD2 LDA #00 SWP ;seen ADD2 STA
+	.r-j LDZ INC DUP .r-j STZ .r-t LDZ LTH ?&cl
+	.r-n LDZ #00 SWP JMP2r
+
+( the moves a side may still make )
+@moves-left ( s -- n* )
+	#04 MUL .ml-p STZ
+	#0000 .ml-n STZ2
+	#00 .ml-i STZ
+	&l
+	.ml-p LDZ .ml-i LDZ ADD DUP .ml-pp STZ
+	used-get #07 SWP SUB
+	DUP #00 GTH ?&pos POP !&next
+	&pos .ml-pp LDZ SWP reach .ml-n LDZ2 ADD2 .ml-n STZ2
+	&next
+	.ml-i LDZ INC DUP .ml-i STZ #04 LTH ?&l
+	.ml-n LDZ2 JMP2r
+
+@mobility ( s -- n* )
+	.side LDZ2 .mo-old STZ2
+	#00 SWP .side STZ2
+	.mtop LDZ2 .mo-base STZ2
+	gen
+	.mo-base LDZ2 .mtop STZ2
+	.mo-old LDZ2 .side STZ2
+	JMP2r
+
+@evaluate-side ( -- s* )
+	.side LDZ2 NIP .es-s STZ
+	.es-s LDZ #01 EOR .es-o STZ
+	.es-s LDZ moves-left .es-o LDZ moves-left SUB2 #40 SFT2
+	.es-s LDZ mobility ADD2
+	.es-o LDZ mobility SUB2
+	JMP2r
+
+( ---- the search ---- )
+@cut-cell ( m* -- idx* )
+	.cc-m STZ2
+	.cc-m LDZ #00 SWP cell-at #01 SUB #00 SWP #0064 MUL2
+	.cc-m INC LDZ #00 SWP ADD2
+	JMP2r
+
+( brings the move with the best history at k to the front )
+@best-first ( k* n* -- )
+	.bf-n STZ2 .bf-k STZ2
+	.bf-k LDZ2 .bf-b STZ2
+	.bf-k LDZ2 mlist-get cut-cell cuts-get .bf-v STZ2
+	.bf-k LDZ2 INC2 .bf-i STZ2
+	&l
+	.bf-i LDZ2 .bf-n LDZ2 LTH2 ?&body !&done
+	&body
+	.bf-i LDZ2 mlist-get cut-cell cuts-get
+	DUP2 .bf-v LDZ2 GTH2 ?{ DUP2 .bf-v STZ2 .bf-i LDZ2 .bf-b STZ2 }
+	POP2
+	.bf-i LDZ2 INC2 .bf-i STZ2
+	!&l
+	&done
+	.bf-b LDZ2 .bf-k LDZ2 EQU2 ?&same
+	.bf-b LDZ2 mlist-get
+	.bf-k LDZ2 mlist-get .bf-b LDZ2 ;mlist st2
+	.bf-k LDZ2 ;mlist st2
+	&same JMP2r
+
+@alpha-beta ( alpha* beta* depth* -- s* )
+	;f-depth fset ;f-beta fset ;f-alpha fset
+	.nodes LDZ2 INC2 .nodes STZ2
+	;f-depth fget #0000 EQU2 ?&leaf
+	.mtop LDZ2 ;f-base fset
+	gen #0000 EQU2 ?&nomove
+	.mtop LDZ2 ;f-top fset
+	;f-base fget ;f-i fset
+	&loop
+	;f-i fget ;f-top fget LTH2 ?&body
+	!&done
+	&body
+	;f-depth fget #0001 GTH2 ?{ ;f-i fget ;f-top fget best-first }
+	;f-i fget mlist-get ;f-m fset
+	;f-m fget make-move
+	;f-i fget ;f-base fget EQU2 ?&first
+	;f-alpha fget NEG2 #0001 SUB2 ;f-alpha fget NEG2 ;f-depth fget #0001 SUB2
+	PLYUP alpha-beta PLYDN NEG2 ;f-s fset
+	;f-s fget ;f-alpha fget GTS2 ;f-s fget ;f-beta fget LTS2 AND ?{
+		;f-beta fget NEG2 #0001 ;f-s fget SUB2 ;f-depth fget #0001 SUB2
+		PLYUP alpha-beta PLYDN NEG2 ;f-s fset }
+	!&after
+	&first
+	;f-beta fget NEG2 ;f-alpha fget NEG2 ;f-depth fget #0001 SUB2
+	PLYUP alpha-beta PLYDN NEG2 ;f-s fset
+	&after
+	unmake-move
+	;f-s fget ;f-alpha fget GTS2 ?{ ;f-s fget ;f-alpha fset }
+	;f-alpha fget ;f-beta fget LTS2 ?&nocut
+	;f-m fget cut-cell DUP2 cuts-get ;f-depth fget DUP2 MUL2 ADD2 SWP2 cuts-set
+	!&done
+	&nocut
+	;f-i fget INC2 ;f-i fset
+	!&loop
+	&done
+	;f-base fget .mtop STZ2
+	;f-alpha fget JMP2r
+	&nomove
+	.ply LDZ2 #2710 SUB2 JMP2r
+	&leaf
+	.side LDZ2 NIP can-move ?{ .ply LDZ2 #2710 SUB2 JMP2r }
+	evaluate-side JMP2r
+
+( ---- the root ---- )
+@random ( n* -- r* )
+	.rng LDZ2 #6255 MUL2 #3619 ADD2 .rng STZ2
+	.rng LDZ2 #08 SFT2 SWP2
+	OVR2 OVR2 DIV2 OVR2 MUL2 NIP2 SUB2
+	JMP2r
+
+@swap-both ( i* j* -- )
+	.sb-j STZ2 .sb-i STZ2
+	.sb-i LDZ2 mlist-get .sb-j LDZ2 mlist-get .sb-i LDZ2 ;mlist st2 .sb-j LDZ2 ;mlist st2
+	.sb-i LDZ2 ;scores ld2 .sb-j LDZ2 ;scores ld2 .sb-i LDZ2 ;scores st2 .sb-j LDZ2 ;scores st2
+	JMP2r
+
+@shuffle
+	#0000 .sh-i STZ2
+	&l
+	.sh-i LDZ2 INC2 .numlegal LDZ2 LTH2 ?&b
+	JMP2r
+	&b
+	.sh-i LDZ2 #0002 ADD2 random .sh-j STZ2
+	.sh-i LDZ2 mlist-get .sh-j LDZ2 mlist-get
+	.sh-i LDZ2 ;mlist st2 .sh-j LDZ2 ;mlist st2
+	.sh-i LDZ2 INC2 .sh-i STZ2
+	!&l
+
+@sort-root
+	#0001 .sr-i STZ2
+	&i
+	.sr-i LDZ2 .numlegal LDZ2 LTH2 ?&ib
+	JMP2r
+	&ib
+	.sr-i LDZ2 .sr-j STZ2
+	&j
+	.sr-j LDZ2 #0000 GTH2 ?&c
+	!&inext
+	&c
+	.sr-j LDZ2 #0001 SUB2 ;scores ld2 .sr-j LDZ2 ;scores ld2 LTS2 ?&sw
+	!&inext
+	&sw
+	.sr-j LDZ2 #0001 SUB2 .sr-j LDZ2 swap-both
+	.sr-j LDZ2 #0001 SUB2 .sr-j STZ2
+	!&j
+	&inext
+	.sr-i LDZ2 INC2 .sr-i STZ2
+	!&i
+
+@root ( depth* full -- )
+	.rt-full STZ .rt-depth STZ2
+	#d8ef .rt-alpha STZ2
+	#0000 .rt-i STZ2
+	&loop
+	.rt-i LDZ2 .numlegal LDZ2 LTH2 ?&body
+	JMP2r
+	&body
+	.rt-i LDZ2 legal-move make-move
+	#0001 .ply STZ2
+	.rt-i LDZ2 #0000 EQU2 .rt-full LDZ ORA ?&fullwin
+	.rt-alpha LDZ2 NEG2 #0001 SUB2 .rt-alpha LDZ2 NEG2
+	.rt-depth LDZ2 #0001 SUB2 alpha-beta NEG2 .rt-s STZ2
+	.rt-s LDZ2 .rt-alpha LDZ2 GTS2 ?{
+		#d8ef #0001 .rt-s LDZ2 SUB2
+		.rt-depth LDZ2 #0001 SUB2 alpha-beta NEG2 .rt-s STZ2 }
+	!&after
+	&fullwin
+	#d8ef
+	.rt-alpha LDZ2 NEG2 .rt-full LDZ ?{ POP2 #2711 }
+	.rt-depth LDZ2 #0001 SUB2 alpha-beta NEG2 .rt-s STZ2
+	&after
+	#0000 .ply STZ2
+	unmake-move
+	.rt-s LDZ2 .rt-i LDZ2 ;scores st2
+	.rt-s LDZ2 .rt-alpha LDZ2 GTS2 ?{ .rt-s LDZ2 .rt-alpha STZ2 }
+	.rt-i LDZ2 INC2 .rt-i STZ2
+	!&loop
+
+@set-strength
+	.level LDZ2 NIP #01 SUB #02 MUL #00 SWP ;strengths ADD2
+	DUP2 LDA .sdepth STZ INC2 LDA .noise STZ
+	JMP2r
+
+@clear-cuts
+	#0000 &l DUP2 #0000 SWP2 ;cuts st2 INC2 DUP2 #0320 LTH2 ?&l POP2
+	JMP2r
+
+@choose-move ( -- m* )
+	.noise LDZ ?&noisy
+	&first #0000 legal-move JMP2r
+	&noisy
+	;scores LDA2 #26ac GTS2 ?&first
+	;scores LDA2 #d954 LTS2 ?&first
+	#b1e0 .ch-best STZ2 #0000 .ch-bi STZ2 #0000 .ch-i STZ2
+	&l
+	.ch-i LDZ2 .numlegal LDZ2 LTH2 ?&b
+	.ch-bi LDZ2 legal-move JMP2r
+	&b
+	.ch-i LDZ2 ;scores ld2 .noise LDZ #00 SWP random ADD2 .ch-v STZ2
+	.ch-best LDZ2 .ch-v LDZ2 LTS2 ?{ .ch-v LDZ2 .ch-best STZ2 .ch-i LDZ2 .ch-bi STZ2 }
+	.ch-i LDZ2 INC2 .ch-i STZ2
+	!&l
+
+@think ( -- m* )
+	set-strength
+	#0000 .nodes STZ2 clear-cuts
+	legal .numlegal STZ2
+	.numlegal LDZ2 #0000 NEQ2 ?{ #0000 JMP2r }
+	.numlegal LDZ2 #0001 NEQ2 ?{ #0000 legal-move JMP2r }
+	.shuf LDZ ?&sh
+	!&nosh
+	&sh shuffle
+	&nosh
+	#01 .th-d STZ
+	&l
+	.th-d LDZ .sdepth LDZ GTH ?&end
+	.th-d LDZ #00 SWP
+	.noise LDZ #00 NEQ .th-d LDZ .sdepth LDZ EQU AND
+	root sort-root
+	;scores LDA2 #26ac GTS2 ?&end
+	;scores LDA2 #d954 LTS2 ?&end
+	.th-d LDZ INC .th-d STZ
+	!&l
+	&end choose-move JMP2r
+
+( ---- data ---- )
+@dirs-d    fff6 000a 0001 ffff 0000
+@dirs-s    fff7 fff5 0009 000b 0000
+@dirs-c    fff6 000a 0001 ffff fff7 fff5 0009 000b 0000
+@dirs-up   fff6 0001 ffff 0000
+@dirs-down 000a 0001 ffff 0000
+@start-pos 51 49 41 39 12 1a 22 2a
+@strengths 01 28 01 00 02 00 03 00 04 00
+@s-level "level 20 00
+@s-move 3a 20 "move 20 00
+@s-nodes 20 "nodes 20 00
+@s-legal 20 "legal 20 00
+@f-base $20 @f-top $20 @f-i $20 @f-alpha $20 @f-beta $20 @f-depth $20 @f-m $20 @f-s $20
+@grid $64
+@pos $8
+@used $8
+@history $80
+@seen $64
+@queue $41
+@cuts $640
+@mlist $fa0
+@scores $fa0

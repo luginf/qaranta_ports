@@ -311,6 +311,7 @@ swap-legal: func [i [integer!] j [integer!] /local t][
 	poke mlist i + 1 pick mlist j + 1
 	poke mlist j + 1 t
 ]
+shuffle-on: true			;-- false: keep the generation order (benchmarks)
 shuffle: func [/local i][		;-- the computer does not play the same game twice
 	if num-legal > 1 [
 		repeat i num-legal - 1 [swap-legal i qaranta-random i + 1]
@@ -396,7 +397,7 @@ think: func [/local d dmax][		;-- the move of the computer for side, 0 when ther
 	num-legal: legal
 	if num-legal = 0 [return 0]
 	if num-legal = 1 [return legal-move 0]
-	shuffle
+	if shuffle-on [shuffle]
 	dmax: max search-depth 1
 	d: 1
 	while [d <= dmax][

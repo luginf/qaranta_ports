@@ -351,6 +351,7 @@ q-swap-legal: func [i [integer!] j [integer!] /local a [integer!] b [integer!] t
 	a: i + 1  b: j + 1
 	t: q-mlist/a  q-mlist/a: q-mlist/b  q-mlist/b: t
 ]
+q-shuffle-on: 1
 q-shuffle: func [/local i [integer!]][		;-- the computer does not play the same game twice
 	i: 1
 	while [i < q-nlegal][q-swap-legal i q-random i + 1  i: i + 1]
@@ -427,7 +428,7 @@ q-think: func [return: [integer!] /local d [integer!] dmax [integer!] done [logi
 	q-nlegal: q-legal
 	if q-nlegal = 0 [return 0]
 	if q-nlegal = 1 [return q-legal-move 0]
-	q-shuffle
+	if q-shuffle-on = 1 [q-shuffle]
 	dmax: either q-depth > 1 [q-depth][1]
 	d: 1
 	done: false

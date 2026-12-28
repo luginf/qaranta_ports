@@ -1,0 +1,42 @@
+( QARANTA engine and benchmark in Uxntal for Varvara/uxn.
+
+  Port of examples/games/qaranta/qaranta.fs (Lugforth); same algorithm as
+  ../tcl/qaranta.tcl and ../red/qaranta.red.
+  QARANTA, its rules and pieces: (c) 2026 Steve Gardner (explaya),
+  https://qarantagame.itch.io/qaranta. This port is under the same licence
+  as the rules, CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+
+  Grid: 10x10 cells (8x8 board + border), cell: 0 free, 1..8 piece+1,
+  ff off the board, fe void. Squares are not used inside the engine.
+  A move is a short: from-cell * 256 + to-cell (the piece is read from the
+  grid, since 17 bits would not fit a short).
+  Usage:  echo 4 | uxncli qaranta.rom     (level 1..5; no shuffle, no noise
+  below level 2) prints the move found from the start and the node count. )
+
+%NEG2 { #0000 SWP2 SUB2 }
+%LTS2 { #8000 ADD2 SWP2 #8000 ADD2 SWP2 LTH2 }
+%GTS2 { #8000 ADD2 SWP2 #8000 ADD2 SWP2 GTH2 }
+%EMIT { #18 DEO }
+%PLYUP { .ply LDZ2 INC2 .ply STZ2 }
+%PLYDN { .ply LDZ2 #0001 SUB2 .ply STZ2 }
+
+|0000
+	@side $2 @nmoves $2 @mtop $2 @ply $2 @nodes $2 @level $2
+	@numlegal $2 @rng $2 @shuf $1 @sdepth $1 @noise $1
+	@gp $1 @gfrom $2 @gdp $2 @gd $2 @gg $2 @pm $1
+	@mk-m $2 @mk-f $1 @mk-t $1 @mk-p $1
+	@un-m $2 @un-f $1 @un-t $1 @un-p $1
+	@cc-m $2
+	@bf-k $2 @bf-n $2 @bf-b $2 @bf-v $2 @bf-i $2
+	@mo-old $2 @mo-base $2
+	@ml-p $1 @ml-n $2 @ml-i $1 @ml-pp $1
+	@r-p $1 @r-l $1 @r-s $1 @r-h $1 @r-t $1 @r-g $2 @r-hh $2
+	@r-dp0 $2 @r-dp $2 @r-d $2 @r-n $1 @r-j $1
+	@es-s $1 @es-o $1 @pd-n $1 @zr $1 @zc $1
+	@rt-alpha $2 @rt-i $2 @rt-s $2 @rt-depth $2 @rt-full $1
+	@sh-i $2 @sh-j $2 @sb-i $2 @sb-j $2 @sr-i $2 @sr-j $2
+	@ch-best $2 @ch-bi $2 @ch-i $2 @ch-v $2 @th-d $1 @rb-m $2
+	( user interface )
+	@sel $1 @lastm $2 @comp $1 @flip $1 @wait $1 @mdown $1 @cx $2 @cy $2
+	@u-dx $2 @u-dy $2 @u-dc $1 @u-ta $2 @u-tb $1 @u-ti $1 @u-sq $1 @u-g $1
+	@u-pw $1 @u-ps $1 @u-n $1 @u-i $1 @u-hm $2 @u-hi $2 @u-hg $1 @u-cg $1 @u-ri $1

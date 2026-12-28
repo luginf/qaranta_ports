@@ -1,0 +1,10 @@
+@f-base $20 @f-top $20 @f-i $20 @f-alpha $20 @f-beta $20 @f-depth $20 @f-m $20 @f-s $20
+@grid $64
+@pos $8
+@used $8
+@history $80
+@seen $64
+@queue $41
+@cuts $640
+@mlist $fa0
+@scores $fa0

@@ -51,6 +51,7 @@ m-from:        routine [m [integer!] return: [integer!]][q-m-from m]
 m-to:          routine [m [integer!] return: [integer!]][q-m-to m]
 outcome:       routine [return: [integer!]][q-outcome]
 nodes:         routine [return: [integer!]][q-nodes]
+no-shuffle:    routine [][q-shuffle-on: 0]
 
 set-state: func [s [integer!] n [integer!]][sys-state s n  side: s  nmoves: n]
 make-move: func [m [integer!]][
