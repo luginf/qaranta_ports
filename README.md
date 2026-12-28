@@ -9,12 +9,14 @@ language, to compare them.
 | `red/` | engine (Red and Red/System), console, resizable View window, tests |
 | `tcl/` | engine, tests, benchmark, Tk window (`wish tcl/qaranta_tk.tcl`, resizable) |
 | `uxn/` | engine in Uxntal: Varvara window (`uxnemu uxn/ui.rom`) and benchmark (`uxn/bench.rom`) |
+| `lua/` | engine (Lua 5.1 / LuaJIT), tests, benchmark, LOVE2D window (`love lua`, resizable) |
 | `forth/` | benchmark of the original (lugforth and gforth); the game itself is in lugforth |
 
 ## Playing
 
 * Tk: `wish tcl/qaranta_tk.tcl`. Click a piece then a green dot. Buttons or keys
   n new, u undo, f change sides, t two players, 1-5 level. Resize freely.
+* LOVE2D: `love lua`. Same keys and buttons (New, Undo, Sides, 2P/AI), resizable.
 * Varvara: `cd uxn && uxnasm ui.tal ui.rom && uxnemu -2x ui.rom`. Same keys
   (n u f t 1-5). No text on screen (no font): the status bar shows the token of
   the side to move (three tokens of the winner at the end), the level as dots and
@@ -32,18 +34,20 @@ Seconds, same machine (Red 0.6.6 compiled with `-r`, Tcl 8.6.14, gforth 1.0.2).
 The figures move by about +-30% from one run to the next with the load of the
 machine:
 
-| level (nodes) | Red/System | gforth | lugforth | Uxn (uxncli) | Tcl | Red (compiled) | Red (interpreter) |
-|---|---|---|---|---|---|---|---|
-| 2 (66) | 0.001 | 0.035 | 0.147 | 0.010 | 0.013 | 0.036 | 0.16 |
-| 3 (490) | 0.003 | 0.044 | 0.158 | 0.053 | 0.084 | 0.17 | 0.81 |
-| 4 (10935) | 0.059 | 0.27 | 0.61 | 0.83 | 1.8 | 3.6 | 17.3 |
-| 5 (48870) | 0.25 | 1.0 | 2.3 | 3.8 | 7.6 | 17.5 | 77.8 |
+| level (nodes) | Red/System | LuaJIT | gforth | lugforth | Lua 5.1 | Uxn (uxncli) | Tcl | Red (compiled) | Red (interpreter) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2 (66) | 0.001 | 0.001 | 0.035 | 0.147 | 0.004 | 0.010 | 0.013 | 0.036 | 0.16 |
+| 3 (490) | 0.003 | 0.003 | 0.044 | 0.158 | 0.021 | 0.053 | 0.084 | 0.17 | 0.81 |
+| 4 (10935) | 0.059 | 0.069 | 0.27 | 0.61 | 0.46 | 0.83 | 1.8 | 3.6 | 17.3 |
+| 5 (48870) | 0.25 | 0.27 | 1.0 | 2.3 | 2.6 | 3.8 | 7.6 | 17.5 | 77.8 |
 
 * The Forth figures include the start of the system (lugforth about 0.14 s,
   gforth about 0.03 s) since they are timed from outside, as `uxncli`'s.
   The Forth source is the original `qaranta.fs`; only the call to `shuffle` is
   removed on the fly.
-* Red/System, compiled to native code, is the fastest; gforth comes second.
+* Red/System, compiled to native code, and LuaJIT (a tracing JIT) are level;
+  plain Lua 5.1 beats gforth only on the smallest levels but is the fastest
+  of the bytecode interpreters (Uxn, Tcl, Red).
 
 ## What the columns are
 

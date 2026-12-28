@@ -4,6 +4,7 @@
 # usage: ./bench.sh        (builds what needs building; Red needs ~/src/red)
 cd "$(dirname "$0")"; export LC_ALL=C
 echo "== Forth (lugforth, gforth)"; forth/bench.sh
+echo "== Lua";  lua lua/bench.lua; luajit lua/bench.lua
 echo "== Tcl";        tclsh tcl/bench.tcl
 echo "== Uxn (uxncli)"
 (cd uxn && uxnasm bench.tal bench.rom >/dev/null 2>&1)
